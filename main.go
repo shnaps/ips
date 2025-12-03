@@ -11,22 +11,21 @@ import (
 	"time"
 )
 
-//TIP <p>To run your code, right-click the code and select <b>Run</b>.</p> <p>Alternatively, click
-// the <icon src="AllIcons.Actions.Execute"/> icon in the gutter and select the <b>Run</b> menu item from here.</p>
-
 func main() {
 	st := time.Now()
-	file, err := os.Open("ip_addresses")
-	//file, err := os.Open("test.txt")
-	if err != nil {
-		log.Fatal(err)
+	if len(os.Args) != 2 {
+		log.Fatalf("Usage: ips <file>")
 	}
-	defer func(file *os.File) {
-		err := file.Close()
-		if err != nil {
-			log.Fatal(err)
+	filename := os.Args[1]
+	file, err := os.Open(filename)
+	if err != nil {
+		log.Fatalf("Failed to open %s: %v", filename, err)
+	}
+	defer func() {
+		if err := file.Close(); err != nil {
+			log.Fatalf("Failed to close %s: %v", filename, err)
 		}
-	}(file)
+	}()
 	//https://medium.com/golangspec/in-depth-introduction-to-bufio-scanner-in-golang-55483bb689b4
 	//https://github.com/golang/go/blob/13cfb15cb18a8c0c31212c302175a4cb4c050155/src/bufio/scan.go#L76
 	scanner := bufio.NewScanner(file)
@@ -36,13 +35,32 @@ func main() {
 	bits := make([]uint64, ta)
 	uc := uint64(0)
 	tp := uint64(0)
+	uc, tp, err = countIps(scanner, bits, uc, tp)
+	if err != nil {
+		log.Fatalf("Program failed to scan IPs: %v", err)
+	}
+	fmt.Println("Total unique count: ", uc)
+	fmt.Println("Total parsed: ", tp)
+
+	//learn()
+	et := time.Since(st)
+	fmt.Println("Time elapsed: ", et)
+}
+
+func countIps(scanner *bufio.Scanner, bits []uint64, uc uint64, tp uint64) (uint64, uint64, error) {
 	for scanner.Scan() {
 		//https://stackoverflow.com/questions/64638136/performance-issues-while-reading-a-file-line-by-line-with-bufio-newscanner
 		//ip := net.ParseIP(scanner.Text())
 		ip := net.ParseIP(string(scanner.Bytes()))
+		if ip == nil {
+			continue
+		}
 		//fmt.Println(ip)
 		p4 := ip.To4()
 		//fmt.Println(p4)
+		if p4 == nil {
+			continue
+		}
 		value := uint64(p4[0])<<24 | uint64(p4[1])<<16 | uint64(p4[2])<<8 | uint64(p4[3])
 		//fmt.Println(value)
 		idx := value / 64
@@ -54,15 +72,10 @@ func main() {
 		}
 		tp++
 	}
-	fmt.Println("Total unique count: ", uc)
-	fmt.Println("Total parsed: ", tp)
-	//learn()
 	if err := scanner.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "reading standard input:", err)
-		os.Exit(1)
+		return uc, tp, fmt.Errorf("scanner error: %v", err)
 	}
-	et := time.Since(st)
-	fmt.Println("Time elapsed: ", et)
+	return uc, tp, nil
 }
 
 func learn() {
