@@ -13,6 +13,7 @@ import (
 
 func main() {
 	st := time.Now()
+	fmt.Println("Started at ", st)
 	if len(os.Args) != 2 {
 		log.Fatalf("Usage: ips <file>")
 	}
